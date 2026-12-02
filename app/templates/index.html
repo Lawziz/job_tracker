@@ -1,18 +1,43 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>💼 My Job Applications (API Driven)</h1>
+<section class="dashboard-heading">
+    <div>
+        <span class="eyebrow">YOUR SEARCH, AT A GLANCE</span>
+        <h1>Job applications</h1>
+        <p>Keep track of every opportunity and what comes next.</p>
+    </div>
+</section>
 
-<!-- JavaScript handles this form submission natively now -->
-<form id="jobForm">
-    <input type="text" id="company" placeholder="Company" required>
-    <input type="text" id="role" placeholder="Role Title" required>
-    <button type="submit">Track Job</button>
-</form>
+<section class="panel add-panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Add an application</h2>
+            <p>Save a new opportunity to your tracker.</p>
+        </div>
+    </div>
+    <form id="jobForm" class="job-form">
+        <div class="field">
+            <label for="company">Company</label>
+            <input type="text" id="company" name="company" placeholder="e.g. Acme Inc." required>
+        </div>
+        <div class="field">
+            <label for="role">Role</label>
+            <input type="text" id="role" name="role" placeholder="e.g. Product Designer" required>
+        </div>
+        <button type="submit" class="button button-primary">Add application</button>
+    </form>
+</section>
 
-<hr>
-
-<table>
+<section class="panel applications-panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Your applications</h2>
+            <p>Update a status as your search moves forward.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+<table class="applications-table">
     <thead>
         <tr>
             <th>Company</th>
@@ -28,6 +53,8 @@
         </tr>
     </tbody>
 </table>
+    </div>
+</section>
 
 <!-- 🧠 The JavaScript Controller -->
 <script>
@@ -44,13 +71,12 @@
             const tableBody = document.getElementById('jobsTableBody');
             tableBody.innerHTML = ''; // Clear loading text or old rows
 
-            if (data.jobs.length === 0) {
-                tableBody.innerHTML = '<tr><td colspan="4">No job applications tracked yet.</td></tr>';
-                return;
-            }
-
             // Filter jobs on the frontend to only show the logged-in user's entries
             const myJobs = data.jobs.filter(job => job.user_id === CURRENT_USER_ID);
+            if (myJobs.length === 0) {
+                tableBody.innerHTML = '<tr><td class="empty-state" colspan="4">No applications yet. Add your first opportunity above.</td></tr>';
+                return;
+            }
 
             myJobs.forEach(job => {
                 const row = document.createElement('tr');
@@ -64,13 +90,13 @@
                         <td><strong>${escapeHtml(job.company)}</strong></td>
                         <td>${escapeHtml(job.role)}</td>
                         <td>
-                            <select data-job-id="${job.id}" class="status-select">
+                            <select data-job-id="${job.id}" class="status-select" aria-label="Status for ${escapeHtml(job.company)}">
                                 ${selectOptions}
                             </select>
                         </td>
-                        <td>
-                            <button type="button" onclick="updateJobStatus(${job.id}, this.parentElement.querySelector('.status-select').value)" style="margin-right: 6px;">Update</button>
-                            <button type="button" onclick="deleteJob(${job.id})" style="background-color:#ff4d4d; color:white; padding: 2px 8px;">X</button>
+                        <td class="table-actions">
+                            <button type="button" class="button button-subtle" onclick="updateJobStatus(${job.id}, this.closest('tr').querySelector('.status-select').value)">Update</button>
+                            <button type="button" class="button button-danger" onclick="deleteJob(${job.id})" aria-label="Delete ${escapeHtml(job.company)}">Delete</button>
                         </td>
                     `;
                 tableBody.appendChild(row);

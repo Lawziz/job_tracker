@@ -3,22 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Job Tracker</title>
-    <!-- Dynamic linking to your custom static CSS stylesheet -->
+    <meta name="theme-color" content="#f5f7fb">
+    <title>{% block title %}Jobwise · Job Tracker{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <!-- Navigation and page contents remain identical -->
-    <nav>
-        {% if current_user.is_authenticated %}
-            <span>Hello, <strong>{{ current_user.username }}</strong>!</span>
-            <a href="{{ url_for('auth.logout') }}">Logout</a>
-        {% else %}
-            <a href="{{ url_for('auth.login') }}">Login</a>
-            <a href="{{ url_for('auth.register') }}">Register</a>
-        {% endif %}
-    </nav>
-    <main>
+    <header class="site-header">
+        <a class="brand" href="{{ url_for('main.index') if current_user.is_authenticated else url_for('auth.login') }}">
+            <span class="brand-mark" aria-hidden="true">J</span>
+            <span>jobwise</span>
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+            {% if current_user.is_authenticated %}
+                <span class="welcome">Hi, <strong>{{ current_user.username }}</strong></span>
+                <a class="nav-link" href="{{ url_for('auth.logout') }}">Log out</a>
+            {% else %}
+                <a class="nav-link" href="{{ url_for('auth.login') }}">Sign in</a>
+                <a class="nav-cta" href="{{ url_for('auth.register') }}">Create account</a>
+            {% endif %}
+        </nav>
+    </header>
+    <main class="page-shell">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-list" role="status" aria-live="polite">
+                    {% for category, message in messages %}
+                        <p class="flash flash-{{ category }}">{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
         {% block content %}{% endblock %}
     </main>
 </body>

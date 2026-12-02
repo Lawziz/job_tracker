@@ -55,10 +55,142 @@ def test_user_registration(client, app):
     }, follow_redirects=True)
     
     assert response.status_code == 200
+    assert b'Job applications' in response.data
     with app.app_context():
         user = User.query.filter_by(email='new@example.com').first()
         assert user is not None
         assert user.username == 'newdeveloper'
+
+@pytest.mark.parametrize('identity', ['test@example.com', 'testcoder'])
+def test_user_login_accepts_email_or_username(client, test_user, identity):
+    response = client.post('/login', data={
+        'identity': identity,
+        'password': 'password123'
+    }, follow_redirects=True)
+
+    assert response.status_code == 200
+    assert b'Job applications' in response.data
+
+def test_user_login_shows_feedback_for_invalid_credentials(client, test_user):
+    response = client.post('/login', data={
+        'identity': 'testcoder',
+        'password': 'incorrect-password'
+    })
+
+    assert response.status_code == 200
+    assert b'Wrong credentials' in response.data
+
+def test_forgot_password_sends_link_and_resets_password(client, app, test_user, monkeypatch):
+    from app.auth import routes as auth_routes
+
+    sent_emails = []
+    monkeypatch.setattr(
+        auth_routes,
+        'send_password_reset_email',
+        lambda user, token: sent_emails.append((user.email, token)),
+    )
+
+    response = client.post('/forgot-password', data={'email': 'TEST@example.com'})
+    assert response.status_code == 302
+    assert sent_emails and sent_emails[0][0] == 'test@example.com'
+
+    email, token = sent_emails[0]
+    with app.app_context():
+        assert User.verify_reset_token(token) is not None
+
+    response = client.post(
+        f'/reset-password/{token}',
+        data={'password': 'new-password-123', 'confirm_password': 'new-password-123'},
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b'Your password has been reset' in response.data
+
+    old_password_response = client.post('/login', data={
+        'identity': email,
+        'password': 'password123',
+    })
+    assert b'Wrong credentials' in old_password_response.data
+
+    new_password_response = client.post('/login', data={
+        'identity': email,
+        'password': 'new-password-123',
+    }, follow_redirects=True)
+    assert new_password_response.status_code == 200
+    assert b'Job applications' in new_password_response.data
+
+    with app.app_context():
+        assert User.verify_reset_token(token) is None
+
+def test_password_reset_email_uses_configured_public_url_and_tls(app, test_user, monkeypatch):
+    from app.auth import routes as auth_routes
+
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            assert (host, port, timeout) == ('smtp.example.com', 587, 10)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, context):
+            assert context is not None
+
+        def login(self, username, password):
+            assert (username, password) == ('mailer@example.com', 'app-password')
+
+        def send_message(self, message):
+            sent_messages.append(message)
+
+    monkeypatch.setattr(auth_routes.smtplib, 'SMTP', FakeSMTP)
+    with app.app_context():
+        app.config.update({
+            'MAIL_SERVER': 'smtp.example.com',
+            'MAIL_PORT': 587,
+            'MAIL_USE_TLS': True,
+            'MAIL_USERNAME': 'mailer@example.com',
+            'MAIL_PASSWORD': 'app-password',
+            'MAIL_DEFAULT_SENDER': 'mailer@example.com',
+            'PUBLIC_BASE_URL': 'https://jobwise.example',
+        })
+        user = db.session.get(User, test_user)
+        auth_routes.send_password_reset_email(user, 'sample-token')
+
+    assert len(sent_messages) == 1
+    assert sent_messages[0]['To'] == 'test@example.com'
+    assert 'https://jobwise.example/reset-password/sample-token' in sent_messages[0].get_content()
+
+def test_forgot_password_response_does_not_disclose_registered_email(client, test_user):
+    registered = client.post(
+        '/forgot-password',
+        data={'email': 'test@example.com'},
+        follow_redirects=True,
+    )
+    unknown = client.post(
+        '/forgot-password',
+        data={'email': 'nobody@example.com'},
+        follow_redirects=True,
+    )
+
+    assert registered.status_code == unknown.status_code == 200
+    assert registered.data == unknown.data
+
+def test_expired_password_reset_token_is_rejected(client, app, test_user):
+    with app.app_context():
+        user = db.session.get(User, test_user)
+        token = user.get_reset_token()
+        app.config['PASSWORD_RESET_TOKEN_MAX_AGE'] = -1
+
+    response = client.get(f'/reset-password/{token}', follow_redirects=True)
+    assert response.status_code == 200
+    assert b'invalid or has expired' in response.data
 
 # ==============================================================================
 # 📡 RESTful API ENDPOINT TESTS

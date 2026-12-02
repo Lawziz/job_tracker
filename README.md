@@ -6,7 +6,7 @@ A secure, full-stack web application built to help job seekers log, manage, and 
 
 ## ✨ Features
 
-- **User Authentication:** Secure registration, login, and logout state tracking using session-cookies (`Flask-Login`) and safely encrypted password storage (`Flask-Bcrypt`).
+- **User Authentication:** Secure registration, login, password reset by email, and logout state tracking using session-cookies (`Flask-Login`) and safely encrypted password storage (`Flask-Bcrypt`).
 - **Full CRUD Support:** Add new job applications, dynamically update application status metrics via the client dashboard, and delete accidental entries.
 - **RESTful API Layer:** Modular endpoint architecture returning clean JSON payloads (`/api/jobs`) decoupled from standard web views.
 - **Seamless UI Updates:** Driven asynchronously by modern client-side vanilla JavaScript (`fetch()`), eliminating explicit full-page browser refreshes.
@@ -75,7 +75,9 @@ Duplicate the repository blueprint template file to configure your local secret 
 ```bash
 cp .env.example .env
 ```
-Open your newly created `.env` file and generate a custom values string for your `SECRET_KEY`.
+Open your newly created `.env` file and set `SECRET_KEY` to a random secret (for example, generate one with `python -c "import secrets; print(secrets.token_hex(32))"`). The app generates a temporary random key if this is left blank, which invalidates sessions and reset links whenever the app restarts.
+
+Configure `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_DEFAULT_SENDER` with your SMTP provider's settings to enable password reset emails. Use an app-specific SMTP password where your provider supports it. Set `PUBLIC_BASE_URL` to the exact URL users should open from their email; do not leave it blank (for example, use your deployment's HTTPS URL or the PC's LAN address when testing on your phone). Reset links expire after one hour by default; change `PASSWORD_RESET_TOKEN_MAX_AGE` to adjust this.
 
 ### 4. Build Database Schema Migrations
 ```bash
